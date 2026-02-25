@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euxo pipefail
+
+# Give cloud-init time to finish networking/services on first boot.
+sleep 20
+
+cd /home/ubuntu/nodejs2-sparta-test-app-2025/app
+
+# Inject the private MongoDB endpoint created by Terraform.
+export DB_HOST="mongodb://${db_private_ip}:27017/posts"
+
+# If dependencies are already baked into the AMI this is usually a no-op.
+npm install
+
+# Seed can fail if data already exists; keep boot resilient.
+node seeds/seed.js || true
+
+# Restart/create the PM2 process so it uses the runtime DB_HOST value.
+pm2 delete sparta-app || true
+pm2 start app.js --name sparta-app
+pm2 save
